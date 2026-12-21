@@ -21,11 +21,24 @@ function required(name) {
 }
 
 if (!admin.apps.length) {
+  const privateKey = required("FIREBASE_PRIVATE_KEY")
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n")
+    .replace(/\r/g, "")
+    .trim();
+
+  if (
+    !privateKey.includes("-----BEGIN PRIVATE KEY-----") ||
+    !privateKey.includes("-----END PRIVATE KEY-----")
+  ) {
+    throw new Error("Invalid FIREBASE_PRIVATE_KEY format");
+  }
+
   admin.initializeApp({
     credential: admin.credential.cert({
       projectId: required("FIREBASE_PROJECT_ID"),
       clientEmail: required("FIREBASE_CLIENT_EMAIL"),
-      privateKey: required("FIREBASE_PRIVATE_KEY").replace(/\\n/g, "\n")
+      privateKey
     })
   });
 }
