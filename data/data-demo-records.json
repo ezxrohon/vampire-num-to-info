@@ -1,0 +1,22 @@
+[
+  {
+    "num": "9999999999",
+    "name": "Demo User",
+    "fname": "Demo Parent",
+    "address": "Synthetic Demo Address",
+    "circle": "DEMO CIRCLE",
+    "email": null,
+    "aadhar": null,
+    "alt": null
+  },
+  {
+    "num": "8888888888",
+    "name": "Sample Person",
+    "fname": "Sample Parent",
+    "address": "Fictional Sample Street",
+    "circle": "TEST CIRCLE",
+    "email": null,
+    "aadhar": null,
+    "alt": null
+  }
+]

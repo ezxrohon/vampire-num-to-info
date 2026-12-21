@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VAMPIRE · Admin</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif}*{box-sizing:border-box}
+body{margin:0;background:#090b14;color:#f4f5fb}main{max-width:1050px;margin:32px auto;padding:18px}
+header,.card{background:#121727;border:1px solid #28314a;border-radius:16px;padding:20px;margin-bottom:16px}
+h1{margin:0 0 6px}small,.muted{color:#9aa6c1}label{display:block;margin:12px 0 6px;color:#bac4dc}
+input,select,textarea,button{width:100%;padding:11px;border-radius:9px;border:1px solid #35405d;background:#0c1120;color:white}
+textarea{min-height:130px;font-family:ui-monospace,monospace}button{background:#6d5dfc;border:0;font-weight:700;cursor:pointer;margin-top:10px}
+button.secondary{background:#34415f}button.danger{background:#a63d55;width:auto;padding:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.hidden{display:none}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;margin-top:12px}td,th{text-align:left;padding:10px;border-bottom:1px solid #293149;font-size:13px}
+#notice{white-space:pre-wrap;color:#a9f0ce;margin-top:12px}.keybox{word-break:break-all;color:#a9f0ce}
+.hint{font-size:13px;color:#9aa6c1;line-height:1.5}
+</style></head><body><main>
+<header><h1>𝐕𝚨𝐌𝚸𝚰𝐑𝚬 ~ ꭗ‌𝐃 ™|</h1><div class="muted">Admin dashboard · @vampire_x04</div></header>
+<section class="card" id="login"><h2>Admin login</h2><label>Admin password</label><input id="password" type="password">
+<button onclick="login()">Unlock dashboard</button></section>
+<div id="panel" class="hidden">
+<section class="card"><h2>Generate API key</h2><div class="grid">
+<div><label>Validity</label><select id="days"><option value="1">1 day</option><option value="3" selected>3 days</option><option value="7">7 days</option><option value="15">15 days</option><option value="30">30 days</option></select></div>
+<div><label>Request limit</label><input id="limit" type="number" min="1" max="1000000" value="200"></div></div>
+<button onclick="generate()">Generate key</button><div id="newkey" class="keybox"></div></section>
+
+<section class="card"><h2>External database manager</h2>
+<p class="hint">Add a database you own or are authorized to use. Store synthetic or consent-based records only. Credentials are encrypted before being stored in Firestore. Select one active source for API lookups.</p>
+<div class="grid"><div><label>Connection name</label><input id="dbName" placeholder="My demo records"></div>
+<div><label>Database type</label><select id="dbType" onchange="showExample()">
+<option value="mongodb">MongoDB</option><option value="mysql">MySQL / MariaDB</option><option value="postgres">PostgreSQL</option><option value="supabase">Supabase</option><option value="redis">Redis / Upstash</option><option value="rest">HTTPS REST API</option><option value="libsql">Turso / libSQL</option><option value="sqlite">SQLite (local only)</option><option value="json">JSON file (local only)</option>
+</select></div></div>
+<label>Connection configuration (JSON)</label>
+<textarea id="dbConfig" spellcheck="false"></textarea>
+<div class="hint" id="configHint"></div>
+<button onclick="addDatabase()">Save database connection</button>
+<div class="wrap"><table><thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead><tbody id="databases"></tbody></table></div>
+</section>
+
+<section class="card"><h2>API keys</h2><button class="secondary" onclick="loadKeys()">Refresh keys</button>
+<div class="wrap"><table><thead><tr><th>Status</th><th>Limit</th><th>Used</th><th>Remaining</th><th>Expires</th><th>Action</th></tr></thead><tbody id="keys"></tbody></table></div></section>
+<div id="notice"></div></div></main>
+<script>
+let adminPassword="";
+const examples={
+mongodb:{uri:"mongodb+srv://USER:PASSWORD@HOST/DB",database:"demo",collection:"demo_records"},
+mysql:{host:"HOST",port:3306,user:"USER",password:"PASSWORD",database:"DB",table:"demo_records"},
+postgres:{connectionString:"postgresql://USER:PASSWORD@HOST:5432/DB",table:"demo_records",ssl:true},
+supabase:{url:"https://PROJECT.supabase.co",serviceRoleKey:"YOUR_SERVICE_ROLE_KEY",table:"demo_records"},
+redis:{url:"https://YOUR-INSTANCE.upstash.io",token:"YOUR_REDIS_TOKEN",prefix:"demo_record:"},
+rest:{url:"https://your-domain.example/api/records",token:"OPTIONAL_BEARER_TOKEN"},
+libsql:{url:"libsql://YOUR-DB.turso.io",authToken:"YOUR_TOKEN",table:"demo_records"},
+sqlite:{file:"./data/demo.sqlite",table:"demo_records"},
+json:{file:"./data/demo-records.json"}
+};
+function showExample(){const t=document.getElementById("dbType").value;document.getElementById("dbConfig").value=JSON.stringify(examples[t],null,2);
+document.getElementById("configHint").textContent="Expected fields: "+Object.keys(examples[t]).join(", ");}
+showExample();
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{"Content-Type":"application/json","x-admin-password":adminPassword,...(options.headers||{})}});
+const d=await r.json().catch(()=>({message:"Invalid response"}));if(!r.ok)throw new Error(d.message||"Request failed");return d;}
+async function login(){adminPassword=document.getElementById("password").value;try{await api("/admin/api/keys");document.getElementById("login").classList.add("hidden");document.getElementById("panel").classList.remove("hidden");loadKeys();loadDatabases();}catch(e){document.getElementById("notice").textContent=e.message;}}
+async function generate(){try{const d=await api("/admin/api/generate",{method:"POST",body:JSON.stringify({days:Number(days.value),limit:Number(limit.value)})});newkey.textContent="Copy this key now (it is not stored in readable form): "+d.key+" | remaining "+d.remaining+" | expires "+d.expires_at;loadKeys();}catch(e){notice.textContent=e.message;}}
+async function loadKeys(){try{const d=await api("/admin/api/keys");keys.innerHTML=d.keys.map(k=>`<tr><td>${k.status}</td><td>${k.limit}</td><td>${k.used}</td><td>${k.remaining}</td><td>${new Date(k.expires_at).toLocaleString()}</td><td><button class="danger" onclick="revokeKey('${k.id}')">Revoke</button></td></tr>`).join("");}catch(e){notice.textContent=e.message;}}
+async function revokeKey(id){if(!confirm("Revoke this key?"))return;try{await api("/admin/api/keys/"+id,{method:"DELETE"});loadKeys();}catch(e){notice.textContent=e.message;}}
+async function addDatabase(){try{const config=JSON.parse(dbConfig.value);const d=await api("/admin/api/databases",{method:"POST",body:JSON.stringify({name:dbName.value,type:dbType.value,config})});notice.textContent=d.message;loadDatabases();}catch(e){notice.textContent=e.message;}}
+async function loadDatabases(){try{const d=await api("/admin/api/databases");databases.innerHTML=d.databases.map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.type}</td><td>${x.active?"ACTIVE":"inactive"}</td><td>${x.active?"":`<button onclick="activateDb('${x.id}')">Activate</button>`} <button class="secondary" onclick="testDb('${x.id}')">Test</button> <button class="danger" onclick="deleteDb('${x.id}')">Delete</button></td></tr>`).join("");}catch(e){notice.textContent=e.message;}}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function activateDb(id){try{await api("/admin/api/databases/"+id+"/activate",{method:"POST"});loadDatabases();}catch(e){notice.textContent=e.message;}}
+async function testDb(id){try{const d=await api("/admin/api/databases/"+id+"/test",{method:"POST",body:JSON.stringify({num:"9999999999"})});notice.textContent=d.message+(d.record_found?" — sample record found":" — connection succeeded; sample record not found");}catch(e){notice.textContent=e.message;}}
+async function deleteDb(id){if(!confirm("Delete this database connection?"))return;try{await api("/admin/api/databases/"+id,{method:"DELETE"});loadDatabases();}catch(e){notice.textContent=e.message;}}
+</script></body></html>
