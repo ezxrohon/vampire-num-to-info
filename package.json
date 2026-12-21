@@ -1,11 +1,16 @@
+
 {
   "name": "vampire-num2info-demo",
   "version": "2.0.0",
   "private": true,
   "description": "Educational API using synthetic records, Firebase key management and selectable database adapters",
   "main": "index.js",
-  "scripts": { "start": "node index.js" },
-  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": "20.x"
+  },
   "dependencies": {
     "@libsql/client": "^0.15.15",
     "@supabase/supabase-js": "^2.57.0",
